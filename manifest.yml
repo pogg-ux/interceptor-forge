@@ -1,0 +1,38 @@
+# Interceptor for Jira: machine evidence becomes work orders.
+# app.id is filled in by `forge register` on first setup (see README).
+modules:
+  webtrigger:
+    - key: interceptor-intake
+      function: intake
+      urlFormat: v2
+      response:
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 202
+            contentType: application/json
+            body: '{"ok": true}'
+          - key: unauthorized
+            statusCode: 401
+            contentType: application/json
+            body: '{"ok": false, "error": "unauthorized"}'
+          - key: bad-request
+            statusCode: 400
+            contentType: application/json
+            body: '{"ok": false, "error": "bad request"}'
+          - key: failed
+            statusCode: 500
+            contentType: application/json
+            body: '{"ok": false, "error": "could not create the work order"}'
+  function:
+    - key: intake
+      handler: index.intake
+app:
+  id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
+  runtime:
+    name: nodejs22.x
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app

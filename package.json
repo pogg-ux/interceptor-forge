@@ -1,0 +1,16 @@
+{
+  "name": "interceptor-forge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interceptor for Jira: machine evidence from the Interceptor becomes Jira work orders",
+  "main": "src/index.js",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/kvs": "^2.1.3"
+  }
+}
