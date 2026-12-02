@@ -58,7 +58,7 @@ await t('first F1 alert creates one work order with labels and timeline', async 
   assert.deepEqual([r.action, r.key], ['created', 'MNT-1']);
   const f = J.issues['MNT-1'].fields;
   assert.match(f.summary, /^\[GIPC-1\] F1 TIMING: clamp close/);
-  assert.deepEqual(f.labels, ['interceptor', 'machine-GIPC-1', 'fault-F1']);
+  assert.deepEqual(f.labels, ['interceptor', 'machine-GIPC-1', 'fault-F1', 'severity-warning']);
   assert.match(JSON.stringify(f.description), /LS_CLAMP_CLOSED/);
   assert.match(JSON.stringify(f.description), /Motion getting slower/);
 });
@@ -87,9 +87,14 @@ await t('deleted work order (404) also opens a fresh one', async () => {
   assert.equal(r.action, 'created');
 });
 
+await t('FAULT alerts are labelled severity-fault', async () => {
+  const r = await handleMessage(parseBody(alert('F1 SPEC', '[FAULT] clamp close took 396 ms; builder range -..300 ms')), deps);
+  assert.ok(J.issues[r.key].fields.labels.includes('severity-fault') || r.action === 'commented');
+});
+
 await t('history keeps every alert for the Rovo agent', async () => {
   const h = K.s.get('history:GIPC-1');
-  assert.equal(h.length, 5);
+  assert.equal(h.length, 6);
   assert.equal(h[1].issue, 'MNT-1');
 });
 

@@ -87,7 +87,8 @@ export async function handleAlert(m, { jira, kvs, env }) {
       issuetype: { name: env.JIRA_ISSUE_TYPE || 'Task' },
       summary: summaryFor(m.machine, m.alert),
       description: workOrderDescription(m),
-      labels: ['interceptor', `machine-${m.machine}`, `fault-${family}`]
+      labels: ['interceptor', `machine-${m.machine}`, `fault-${family}`,
+               /^\[FAULT\]/.test(m.alert.text) ? 'severity-fault' : 'severity-warning']
     };
     const r = await jira('POST', '/rest/api/3/issue', { fields });
     if (r.status >= 300) throw new Error(`Jira create: ${r.status} ${JSON.stringify(r.json?.errors || r.json?.errorMessages || '')}`);
