@@ -13,3 +13,9 @@ export const ul = items => ({
   content: items.map(i => ({ type: 'listItem', content: [p(i)] }))
 });
 export const panel = (panelType, ...content) => ({ type: 'panel', attrs: { panelType }, content: content.flat() });
+// Tables: rows is an array of arrays of strings; the first row is the header.
+const cell = (type, t) => ({ type, content: [p(String(t))] });
+export const table = rows => ({
+  type: 'table', attrs: { isNumberColumnEnabled: false, layout: 'default' },
+  content: rows.map((r, i) => ({ type: 'tableRow', content: r.map(c => cell(i === 0 ? 'tableHeader' : 'tableCell', c)) }))
+});

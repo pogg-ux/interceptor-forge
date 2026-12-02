@@ -8,6 +8,7 @@
 //  - Every alert is kept in a short per-machine history for the Rovo agent.
 import { doc, p, strong, h, code, ul, panel } from './adf.js';
 import { familyOf, faultInfo } from './faults.js';
+import { handleReport, validReport } from './report.js';
 
 const MAX_HISTORY = 50;
 const MAX_TIMELINE_LINES = 40;
@@ -26,8 +27,9 @@ export function parseBody(body) {
   let m;
   try { m = JSON.parse(body || ''); } catch { return null; }
   if (!m || typeof m !== 'object' || typeof m.machine !== 'string' || !/^[A-Za-z0-9._-]{1,40}$/.test(m.machine)) return null;
-  if (!['alert', 'meters', 'heartbeat', 'map'].includes(m.kind)) return null;
+  if (!['alert', 'meters', 'heartbeat', 'map', 'report'].includes(m.kind)) return null;
   if (m.kind === 'alert' && (!m.alert || typeof m.alert.code !== 'string' || typeof m.alert.text !== 'string')) return null;
+  if (m.kind === 'report' && !validReport(m.report)) return null;
   return m;
 }
 
@@ -109,6 +111,7 @@ export async function handleMessage(m, deps) {
   await kvs.set(`seen:${m.machine}`, { at: now, kind: m.kind });
   if (m.kind === 'alert') return handleAlert(m, deps);
   if (m.kind === 'meters') { await kvs.set(`meters:${m.machine}`, { at: now, meters: m.meters || {} }); return { action: 'meters' }; }
+  if (m.kind === 'report') return handleReport(m, deps);
   if (m.kind === 'map') { await kvs.set(`map:${m.machine}`, { at: now, map: m.map || {} }); return { action: 'map' }; }
   return { action: 'heartbeat' };
 }

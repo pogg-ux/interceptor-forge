@@ -1,6 +1,8 @@
 // Local tests for the work-order logic with a fake Jira and an in-memory store.
 import assert from 'node:assert/strict';
 import { checkToken, parseBody, handleMessage, workOrderDescription } from '../src/core.js';
+import { sparkline } from '../src/report.js';
+import { readFileSync } from 'node:fs';
 
 function fakeJira() {
   const issues = {};
@@ -106,6 +108,53 @@ await t('meters snapshot is stored', async () => {
 await t('unknown fault code still makes a readable work order', () => {
   const d = workOrderDescription({ machine: 'GIPC-1', alert: { code: 'X9', text: 'something' } });
   assert.match(JSON.stringify(d), /departed|depart/);
+});
+
+
+// Reports: a real finished day report produced by the Interceptor's rollover test.
+const realReport = JSON.parse(readFileSync(new URL('./fixtures/report_day.json', import.meta.url)));
+const reportMsg = (r, at = '2026-12-02T06:00:10Z') => JSON.stringify({ v: 1, machine: 'GIPC-1', kind: 'report', sent_at: at, report: r });
+
+await t('report: bad report refused', () => {
+  assert.equal(parseBody(JSON.stringify({ machine: 'GIPC-1', kind: 'report', report: { period: 'year', rows: [] } })), null);
+  assert.equal(parseBody(JSON.stringify({ machine: 'GIPC-1', kind: 'report' })), null);
+});
+
+await t('report: opens one report issue, retries ignored, trend kept', async () => {
+  const J = fakeJira(), K = memKvs(), deps = { jira: J.jira, kvs: K, env: {} };
+  const r1 = await handleMessage(parseBody(reportMsg(realReport)), deps);
+  assert.equal(r1.action, 'report');
+  const again = await handleMessage(parseBody(reportMsg(realReport)), deps);
+  assert.equal(again.action, 'duplicate');
+  const f = J.issues[r1.key].fields;
+  assert.match(f.summary, /Daily machine report 2026-12-01: 1 fault\(s\), 1 warning\(s\)/);
+  assert.ok(f.labels.includes('machine-report') && f.labels.includes('report-day'));
+  const d = JSON.stringify(f.description);
+  assert.match(d, /"type":"table"/);
+  assert.match(d, /period_end,reading,avg/);
+  assert.equal(K.s.get('trend:GIPC-1:day').length, 1);
+});
+
+await t('report: later reports show changes over time with a sparkline', async () => {
+  const J = fakeJira(), K = memKvs(), deps = { jira: J.jira, kvs: K, env: {} };
+  const key = realReport.rows[0].key;
+  let last;
+  for (let i = 0; i < 4; i++) {
+    const r = structuredClone(realReport);
+    r.from = r.to = `2026-12-0${2 + i}`;
+    r.rows[0].avg = realReport.rows[0].avg * (1 + 0.1 * i);     // slowly getting worse
+    last = await handleMessage(parseBody(reportMsg(r)), deps);
+  }
+  assert.equal(last.points, 4);
+  const d = JSON.stringify(J.issues[last.key].fields.description);
+  assert.match(d, /Changes over time/);
+  assert.match(d, /\+30% over 4 reports/);
+  assert.equal(K.s.get('trend:GIPC-1:day').at(-1).rows[key].avg.toFixed(3), (realReport.rows[0].avg * 1.3).toFixed(3));
+});
+
+await t('sparkline', () => {
+  assert.equal(sparkline([1, 2, 3, 4]), '▁▃▆█');
+  assert.equal(sparkline([5]), '');
 });
 
 console.log(`\n${ok} tests passed`);
