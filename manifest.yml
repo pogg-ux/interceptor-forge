@@ -24,9 +24,22 @@ modules:
             statusCode: 500
             contentType: application/json
             body: '{"ok": false, "error": "could not create the work order"}'
+  jira:issuePanel:
+    - key: machine-trends
+      resource: trend-ui
+      resolver:
+        function: trend-resolver
+      render: native
+      title: Machine trends (Interceptor)
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   function:
     - key: intake
       handler: index.intake
+    - key: trend-resolver
+      handler: resolver.handler
+resources:
+  - key: trend-ui
+    path: src/frontend/trend.jsx
 app:
   id: ari:cloud:ecosystem::app/REPLACE-WITH-forge-register
   runtime:

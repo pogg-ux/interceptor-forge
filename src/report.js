@@ -33,7 +33,8 @@ export function trendPoint(r) {
   for (const x of r.rows.slice(0, 60)) {
     rows[x.key] = { label: x.label, unit: x.unit, avg: x.avg, expected: x.expected, smin: x.spec_min ?? null, smax: x.spec_max ?? null, status: x.status };
   }
-  return { from: r.from, to: r.to, faults: r.faults || 0, warnings: r.warnings || 0, usage: r.usage || {}, rows };
+  return { from: r.from, to: r.to, faults: r.faults || 0, warnings: r.warnings || 0, usage: r.usage || {}, rows,
+           selftest: r.selftest?.worst || '' };
 }
 
 export function reportDescription(machine, r, trend) {
@@ -64,10 +65,13 @@ export function reportDescription(machine, r, trend) {
       p(strong(`${r.faults || 0} fault(s), ${r.warnings || 0} warning(s)`),
         ` · ${r.rows_out_of_spec || 0} reading(s) out of the builder's range, ${r.rows_drifting || 0} drifting from what the machine learned.`)),
     p('Machine ', strong(machine), ` · ${r.from} to ${r.to} · ${r.days_with_data ?? '?'} day(s) with data`),
+    p('Open the ', strong('Machine trends (Interceptor)'), ' panel on this issue for the charts.'),
     h(3, 'Readings: average vs expected'),
     table(lines),
     changes.length ? [h(3, 'Changes over time'), ul(changes.slice(0, 10).map(c => c[1]))] : [],
     alerts.length ? [h(3, 'Faults and warnings this period'), ul(alerts)] : [],
+    r.selftest?.runs ? [h(3, 'Self-tests'), p(`${r.selftest.runs} run(s), worst result ${r.selftest.worst}`,
+      r.selftest.failed ? ` (failed: ${r.selftest.failed})` : '', '. The Interceptor checks its own readings against the field I/O once a day.')] : [],
     usage.length ? [h(3, 'Usage this period'), ul(usage)] : [],
     h(3, 'Trend data'),
     p('Every reading for the last reports, for charts (Rovo, a spreadsheet, or a Jira dashboard):'),

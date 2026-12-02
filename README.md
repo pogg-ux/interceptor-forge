@@ -7,6 +7,9 @@
 - **The timeline before the alert**: every PLC input/output and relay change, in order, timestamped by the Interceptor
 - **One open work order per machine + fault.** Repeats become comments (with a count) instead of duplicate tickets. Once it's Done, the next occurrence opens a fresh one.
 
+- **Machine reports** (monthly always; weekly or daily if the owner picks it on the Interceptor): one Jira issue per finished period, each reading's average against what the machine learned and the builder's range, the changes over time, and the day's self-test results.
+- **Machine trends panel** on those issues: line charts of every reading as % of normal over the past reports, and faults/warnings per report.
+
 No one has to notice the problem, open a ticket or type up what happened.
 
 ## How it fits together
@@ -22,6 +25,8 @@ machine ── PLC ── Interceptor (QNX) ── uplink (gateway) ──HTTPS�
 | Web trigger intake (token-checked, static responses) | ✅ |
 | Work orders: create, no duplicates, comment on repeat, reopen after Done | ✅ tested (`npm test`) |
 | Alert history + usage meter snapshots in app storage | ✅ |
+| Machine reports (day/week/month) with trend history | ✅ tested (`npm test`) |
+| Machine trends issue panel (UI Kit line charts) | ✅ built; to be checked on the live site |
 | PM work orders from usage meters | planned |
 | Confluence living I/O sheet from the Teach map | planned |
 | Rovo agent: "why did the clamp fault?", find/attach contractor | planned |
@@ -61,7 +66,8 @@ Requires Node.js 22 and the Forge CLI (`npm install -g @forge/cli`, then `forge 
    MACHINE=GIPC-1
    CFG
    ```
-8. Test the connection: `python3 ~/interceptor-qnx/interceptor/uplink.py --once-test`. A work order "[GIPC-1] TEST: Uplink connection test..." appears in Jira.
+8. Charts: open a machine report issue, then the **Machine trends (Interceptor)** panel button (the app icon under the summary).
+9. Test the connection: `python3 ~/interceptor-qnx/interceptor/uplink.py --once-test`. A work order "[GIPC-1] TEST: Uplink connection test..." appears in Jira.
 
 After that, `start.sh` in the Interceptor repo starts the uplink automatically.
 

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { checkToken, parseBody, handleMessage, workOrderDescription } from '../src/core.js';
 import { sparkline } from '../src/report.js';
+import { issueTarget, loadTrend, chartData } from '../src/trend.js';
 import { readFileSync } from 'node:fs';
 
 function fakeJira() {
@@ -150,6 +151,29 @@ await t('report: later reports show changes over time with a sparkline', async (
   assert.match(d, /Changes over time/);
   assert.match(d, /\+30% over 4 reports/);
   assert.equal(K.s.get('trend:GIPC-1:day').at(-1).rows[key].avg.toFixed(3), (realReport.rows[0].avg * 1.3).toFixed(3));
+});
+
+await t('trend panel: finds the machine, draws % of learned, worst readings first', async () => {
+  assert.deepEqual(issueTarget(['interceptor', 'machine-GIPC-1', 'report-month']), { machine: 'GIPC-1', period: 'month' });
+  assert.equal(issueTarget(['bug']), null);
+  const J = fakeJira(), K = memKvs(), deps = { jira: J.jira, kvs: K, env: {} };
+  const key = realReport.rows[0].key;
+  for (let i = 0; i < 3; i++) {
+    const r = structuredClone(realReport);
+    r.from = r.to = `2026-12-0${2 + i}`;
+    r.rows[0].avg = r.rows[0].expected * (1 + 0.1 * i);
+    r.rows[0].status = i === 2 ? 'drifting' : 'ok';
+    r.faults = i;
+    await handleMessage(parseBody(reportMsg(r)), deps);
+  }
+  const { period, trend } = await loadTrend(K, 'GIPC-1');           // no period label: falls back to what exists
+  assert.equal(period, 'day');
+  const c = chartData(trend);
+  assert.equal(c.readings[0].label, realReport.rows[0].label);     // the drifting one comes first
+  const first = c.lines.filter(x => x.reading === c.readings[0].label).map(x => x.value);
+  assert.deepEqual(first, [100, 110, 120]);
+  assert.deepEqual(c.counts.filter(x => x.kind === 'Faults').map(x => x.value), [0, 1, 2]);
+  assert.ok(c.readings.length <= 6);
 });
 
 await t('sparkline', () => {
